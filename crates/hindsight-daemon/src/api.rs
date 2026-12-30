@@ -579,15 +579,17 @@ fn copilot_hooks_installed() -> bool {
         .is_some_and(|s| s.contains("hindsight-daemon") && s.contains("emit --source copilot"))
 }
 
-/// Whether Antigravity's global `hooks.json` (`~/.gemini/config`) has our hooks.
+/// Whether Antigravity's global `hooks.json` (`~/.gemini/config`, or the folder T3 Code runs
+/// it from) has our hooks.
 fn antigravity_hooks_installed() -> bool {
-    crate::config::home_dir()
-        .and_then(|h| {
-            std::fs::read_to_string(h.join(".gemini").join("config").join("hooks.json")).ok()
-        })
-        .is_some_and(|s| {
-            s.contains("hindsight-daemon") && s.contains("emit --source antigravity-agent")
-        })
+    let Some(home) = crate::config::home_dir() else {
+        return false;
+    };
+    let t3 = crate::connect::t3code::homes(&home).antigravity;
+    std::iter::once(home.join(".gemini"))
+        .chain(t3)
+        .filter_map(|dir| std::fs::read_to_string(dir.join("config").join("hooks.json")).ok())
+        .any(|s| s.contains("hindsight-daemon") && s.contains("emit --source antigravity-agent"))
 }
 
 /// Whether Gemini CLI's user `settings.json` (`$GEMINI_CLI_HOME/.gemini` or `~/.gemini`) has
